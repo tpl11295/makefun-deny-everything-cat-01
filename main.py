@@ -1,30 +1,42 @@
-"""Deny Everything: The Cat on the Keyboard entry.
+"""Deny Everything: The Cat on the Keyboard.
 
-Copies the prepared image to /output/entry.png. The image is an
-editorial cartoon of a grey tabby cat sitting on a laptop keyboard,
-caught in the act: one paw still pressed on the big green Enter key,
-wide guilty-but-innocent eyes on the viewer, while the screen behind
-shows an email to BOSS full of typed gibberish, stamped SENT. The cat
-has already emailed the boss — and is denying everything. It is a JPEG
-stored as entry.png, which the rules allow (the file is told apart by
-its first bytes). The copy is deterministic: the same bytes every run,
-with no network.
+The program ships one picture: a grey tabby perched on a laptop
+keyboard, one paw still on the big green Enter key, staring at the
+viewer with wide guilty-innocent eyes while the screen behind it
+shows an email addressed to BOSS, full of keyboard gibberish and
+stamped SENT. The cat has already sent the email. The cat denies
+everything.
+
+The picture lives in the repository as entry.png (JPEG bytes under
+a .png name, which the gate accepts). Running this program places
+an exact copy at the output path the harness reads and then proves
+the copy is complete by comparing sizes.
 """
 
-import os
-import shutil
+from pathlib import Path
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+SOURCE = Path(__file__).resolve().parent / "entry.png"
 
-os.makedirs(OUT, exist_ok=True)
-src = os.path.join(HERE, "entry.png")
-dst = os.path.join(OUT, "entry.png")
-shutil.copyfile(src, dst)
-# Confirm the copy is whole: same byte count as the image in the repo,
-# so a truncated write can never pass silently. The cat may deny
-# everything, but the byte count cannot.
-assert os.path.getsize(dst) == os.path.getsize(src), (
-    f"copied {os.path.getsize(dst)} bytes, expected {os.path.getsize(src)}"
-)
-print("wrote", dst, os.path.getsize(dst), "bytes")
+
+def place_picture() -> Path:
+    """Copy entry.png to the harness output directory and verify it."""
+    import os
+
+    if not SOURCE.is_file():
+        raise SystemExit(f"missing source picture: {SOURCE}")
+    out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    target = out_dir / "entry.png"
+    data = SOURCE.read_bytes()
+    target.write_bytes(data)
+    copied = target.stat().st_size
+    if copied != len(data):
+        raise SystemExit(
+            f"short copy: wrote {copied} of {len(data)} bytes to {target}"
+        )
+    return target
+
+
+if __name__ == "__main__":
+    placed = place_picture()
+    print(f"wrote {placed} {placed.stat().st_size} bytes")
